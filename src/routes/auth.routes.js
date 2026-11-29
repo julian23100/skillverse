@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('node:crypto');
 const { findUserByEmail, findUserById, findUserByUsername, registerUser, safeUser, verifyPassword } = require('../repositories/platform.repository');
 
 const router = express.Router();
@@ -16,8 +17,13 @@ router.post('/register', async (req, res, next) => {
     const existingUsername = await findUserByUsername(username);
     if (existingUsername) return res.status(409).json({ error: 'Ese nombre de usuario ya está en uso.' });
     const user = await registerUser({ username: username.trim(), email: email.trim(), password });
-    req.session.userId = user.id; req.session.role = user.role;
-    res.status(201).json({ user: safeUser(user), csrfToken: req.session.csrfToken });
+    req.session.regenerate((sessionError) => {
+      if (sessionError) return next(sessionError);
+      req.session.userId = user.id;
+      req.session.role = user.role;
+      req.session.csrfToken = crypto.randomBytes(24).toString('hex');
+      res.status(201).json({ user: safeUser(user), csrfToken: req.session.csrfToken });
+    });
   } catch (error) { if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'El nombre de usuario o correo ya está en uso.' }); next(error); }
 });
 
@@ -29,7 +35,7 @@ router.post('/login', async (req, res, next) => {
     if (!user || !(await verifyPassword(user, password))) return res.status(401).json({ error: 'El correo o la contraseña no son correctos.' });
     req.session.regenerate((sessionError) => {
       if (sessionError) return next(sessionError);
-      req.session.userId = user.id; req.session.role = user.role; req.session.csrfToken = require('node:crypto').randomBytes(24).toString('hex');
+      req.session.userId = user.id; req.session.role = user.role; req.session.csrfToken = crypto.randomBytes(24).toString('hex');
       res.json({ user: safeUser(user), csrfToken: req.session.csrfToken });
     });
   } catch (error) { next(error); }

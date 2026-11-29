@@ -19,6 +19,12 @@ const adminRoutes = require('./routes/admin.routes');
 
 const app = express();
 app.disable('x-powered-by');
+// Render termina HTTPS en su proxy. Confiar en el primer proxy permite que
+// Express reconozca la conexión segura y envíe cookies con la opción secure.
+app.set('trust proxy', 1);
+if (process.env.NODE_ENV === 'production' && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'dev-only-change-this-secret')) {
+  throw new Error('En producción debes configurar SESSION_SECRET con un valor único y seguro.');
+}
 app.use(helmet({ contentSecurityPolicy: { directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), 'script-src': ["'self'"], 'style-src': ["'self'"], 'img-src': ["'self'", 'data:'] } } }));
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));

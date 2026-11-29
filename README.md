@@ -79,6 +79,12 @@ Abre [http://localhost:3000](http://localhost:3000). En macOS o Linux, usa `cp .
 
 5. Abre [http://localhost:3000](http://localhost:3000).
 
+## Publicar una vista previa en Render
+
+El archivo `render.yaml` configura un servicio web Node para probar la aplicación en Render. Sube el proyecto a un repositorio GitHub y, en Render, crea un **Blueprint** conectado a ese repositorio. Render detectará el archivo y generará `SESSION_SECRET` automáticamente.
+
+Esta configuración usa el modo demo para que la vista previa arranque sin una base de datos. Las cuentas, sesiones y avances se guardan en memoria y se pierden al reiniciar el servicio; no uses este modo para usuarios reales. Para una publicación persistente, configura una base de datos MySQL externa y cambia `DB_MODE` y las variables `MYSQL_*` en Render. La aplicación exige un `SESSION_SECRET` propio en producción.
+
 ## Crear el administrador inicial
 
 No hay una contraseña de administrador fija en el código. Con `DB_MODE=mysql` configurado, ejecuta:
