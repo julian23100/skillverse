@@ -20,6 +20,8 @@ function loadGuestProgress() {
 }
 const app = document.querySelector('#app');
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>'"]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' })[char]);
+const normalizeSearchText = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const hasWholePhrase = (text, phrase) => new RegExp(`(^|[^a-z0-9])${phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`).test(text);
 const formatDate = (value) => value ? new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : '—';
 const progressFor = (id) => state.progress.find((item) => Number(item.lesson_id) === Number(id)) || (!state.user && state.guest.completedLessonIds.includes(Number(id)) ? { lesson_id: Number(id), status: 'completed' } : null);
 const toast = (message, kind = '') => { const region = document.querySelector('#toast-region'); const item = document.createElement('div'); item.className = `toast ${kind}`; item.textContent = message; region.append(item); setTimeout(() => item.remove(), 4200); };
@@ -127,7 +129,12 @@ function homeView() {
 
 function coursesView() {
   const difficulties = ['Todos', ...new Set(state.courses.map((course) => course.difficulty))];
-  const filtered = state.courses.filter((course) => (state.courseFilter === 'Todos' || course.difficulty === state.courseFilter) && `${course.title} ${course.description}`.toLowerCase().includes(state.courseSearch.toLowerCase()));
+  const matchingLevel = state.courses.filter((course) => state.courseFilter === 'Todos' || course.difficulty === state.courseFilter);
+  const query = normalizeSearchText(state.courseSearch).trim();
+  const exactMatches = query ? matchingLevel.filter((course) => hasWholePhrase(normalizeSearchText(`${course.title} ${course.description}`), query)) : matchingLevel;
+  const filtered = query && exactMatches.length === 0
+    ? matchingLevel.filter((course) => normalizeSearchText(`${course.title} ${course.description}`).includes(query))
+    : exactMatches;
   return `<section class="page-header"><div class="container"><p class="eyebrow">Biblioteca de rutas</p><h1>Aprende a tu manera.</h1><p>Elige una ruta, completa una lección corta y deja que la siguiente pregunta te lleve un poco más lejos.</p></div></section><section class="section section-tight"><div class="container"><div class="toolbar"><label class="search-field"><span>Buscar</span><input id="course-search" class="form-control" type="search" lang="es-CO" dir="ltr" value="${escapeHtml(state.courseSearch)}" placeholder="JavaScript, lógica…"></label><label class="filter-field"><span>Nivel</span><select id="course-filter" class="form-control">${difficulties.map((item) => `<option ${item === state.courseFilter ? 'selected' : ''}>${escapeHtml(item)}</option>`).join('')}</select></label></div>${filtered.length ? `<div class="course-grid">${filtered.map((course, index) => courseCard(course, index)).join('')}</div>` : '<div class="card empty-state"><p class="eyebrow">Sin coincidencias</p><h3>Prueba con otra búsqueda.</h3><p>La biblioteca todavía está creciendo.</p></div>'}</div></section>${learningGuide()}${challengePreview({ eyebrow: 'Practica por tema', title: 'Una ruta también se demuestra resolviendo.', description: 'Explora desafíos de lógica, sistemas y depuración relacionados con lo que estás aprendiendo.' })}`;
 }
 
